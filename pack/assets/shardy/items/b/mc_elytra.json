@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:condition","on_false":{"type":"minecraft:model","model":"shardy:item/velke/mc_elytra_6"},"on_true":{"type":"minecraft:model","model":"shardy:item/velke/mc_elytra_5"},"property":"minecraft:broken"},"oversized_in_gui":true}

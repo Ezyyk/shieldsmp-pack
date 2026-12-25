@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:composite","models":[{"type":"minecraft:model","model":"shardy:item/policko_epic"},{"type":"minecraft:condition","on_false":{"type":"minecraft:model","model":"minecraft:item/elytra"},"on_true":{"type":"minecraft:model","model":"minecraft:item/elytra_broken"},"property":"minecraft:broken"}]},"oversized_in_gui":true}
