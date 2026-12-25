@@ -4,6 +4,8 @@
                                 Pack z ItemsAdderu pozna sam a ulozi ho cely do itemsadder/pack.zip.
   python pack.py sestav         spoji slozku pack/ s packem z ItemsAdderu, zkontroluje to
                                 a vyrobi jeden zip do hotove/ a pack.json
+
+Slozka prepis/ = nase obrazky misto tech z ItemsAdderu (znacky hodnosti). Zustanou i po vymene packu z ItemsAdderu.
 """
 import hashlib, io, json, re, struct, sys, zipfile, zlib
 from pathlib import Path
@@ -11,6 +13,7 @@ from pathlib import Path
 TADY = Path(__file__).resolve().parent
 PACK, HOTOVE, INFO = TADY / 'pack', TADY / 'hotove', TADY / 'pack.json'
 ITEMSADDER = TADY / 'itemsadder' / 'pack.zip'
+PREPIS = TADY / 'prepis'
 ADRESA = 'https://raw.githubusercontent.com/Ezyyk/shieldsmp-pack/main/hotove/'
 CAS = (2026, 1, 1, 0, 0, 0)
 JMENO_SOUBORU = re.compile(r'pack\.(mcmeta|png)|assets/[a-z0-9_.-]+/[a-z0-9_./-]+')
@@ -23,8 +26,8 @@ def konec(text, radky=()):
     sys.exit(1)
 
 
-def nacti():
-    return dict(sorted((f.relative_to(PACK).as_posix(), f.read_bytes()) for f in PACK.rglob('*') if f.is_file()))
+def nacti(slozka=PACK):
+    return dict(sorted((f.relative_to(slozka).as_posix(), f.read_bytes()) for f in slozka.rglob('*') if f.is_file()))
 
 
 def rozbal(data):
@@ -135,9 +138,26 @@ def zkontroluj(soubory):
         konec(f'pack ma {len(chyby)} chyb, nic se nevyrobilo', chyby)
 
 
+def pisma(hlavni, soubory):
+    """Obycejne pismo hry doplnuje ItemsAdder i my. Ve vyslednem souboru musi byt znaky z obou."""
+    znaky = lambda pismo: {z for p in pismo['providers'] for r in p.get('chars', []) for z in r if z != '\0'}
+    for n in [n for n in soubory if n.startswith('assets/minecraft/font/') and n in hlavni]:
+        jejich, nase = (json.loads(d.decode('utf-8-sig')) for d in (hlavni[n], soubory.pop(n)))
+        dvakrat = znaky(jejich) & znaky(nase)
+        if dvakrat:
+            konec(f'{n}: tyhle znaky uz pouziva ItemsAdder', sorted(hex(ord(z)) for z in dvakrat))
+        jejich['providers'] += nase['providers']
+        hlavni[n] = json.dumps(jejich, separators=(',', ':')).encode()
+
+
 def sestav():
     soubory = nacti()
     hlavni = itemsadder()
+    zbytecne = [n for n in nacti(PREPIS) if n not in hlavni]
+    if zbytecne:
+        konec('ve slozce prepis/ jsou soubory, ktere v packu z ItemsAdderu nejsou', zbytecne)
+    hlavni.update(nacti(PREPIS))
+    pisma(hlavni, soubory)
     spolecne = [n for n in hlavni if n in soubory and soubory[n] != hlavni[n]]
     if spolecne:
         konec('tyhle soubory jsou ve slozce pack/ i v packu z ItemsAdderu, kazde jine. Spoj je rucne', spolecne)

@@ -25,6 +25,13 @@ Kdo už ji má, nestahuje nic. Adresu ani sha1 nikam nepiš.
 Leží celý v `itemsadder/pack.zip` a do velkého packu ho přidá až `sestav`. Když v ItemsAdderu něco změníš, vygeneruj na serveru nový
 (`/iazip`) a dej `python pack.py pridej generated.zip`. Pozná ho sám a vymění.
 
+## Značky hodností (OWNER, MOD, VIP...)
+
+Kreslí je `Minecraft server/tagy/tagy.py` ve stylu našich menu a jsou na dvou místech:
+
+- `prepis/` = obrázky, které mají přednost před těmi z ItemsAdderu. Znaky zůstaly stejné (`%img_ezyyk_owner%`, `%img_mod%`...), takže se v configech nic neměnilo. Přežijí i nový `/iazip`.
+- `pack/assets/tagy` a `pack/assets/minecraft/font/` = nové znaky `\uE7A0` až `\uE7A9` (owner, admin, mod, eventer, creator, shield, mvp, vip, sub, player). Písmo se při `sestav` spojí s tím z ItemsAdderu.
+
 ## Pravidla
 
 - Každý plugin má svou složku v `assets/` (`shieldsmp`, `smpbase`, `smprtp`, `smpeco`, `monumenty`). Nový si založí další.
