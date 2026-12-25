@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:condition","property":"minecraft:using_item","on_false":{"type":"minecraft:model","model":"shieldsmp:item/mirror"},"on_true":{"type":"minecraft:model","model":"shieldsmp:item/mirror_blocking"}}}
