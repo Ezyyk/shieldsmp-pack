@@ -1,13 +1,16 @@
 """Jeden velky pack Shield SMP.
 
   python pack.py pridej <zip>   rozbali cizi pack do slozky pack/ (dalsi obrazky, menu, stity...)
-  python pack.py sestav         zkontroluje slozku pack/ a vyrobi z ni zip do hotove/ a pack.json
+                                Pack z ItemsAdderu pozna sam a ulozi ho cely do itemsadder/pack.zip.
+  python pack.py sestav         spoji slozku pack/ s packem z ItemsAdderu, zkontroluje to
+                                a vyrobi jeden zip do hotove/ a pack.json
 """
-import hashlib, io, json, re, sys, zipfile
+import hashlib, io, json, re, struct, sys, zipfile, zlib
 from pathlib import Path
 
 TADY = Path(__file__).resolve().parent
 PACK, HOTOVE, INFO = TADY / 'pack', TADY / 'hotove', TADY / 'pack.json'
+ITEMSADDER = TADY / 'itemsadder' / 'pack.zip'
 ADRESA = 'https://raw.githubusercontent.com/Ezyyk/shieldsmp-pack/main/hotove/'
 CAS = (2026, 1, 1, 0, 0, 0)
 JMENO_SOUBORU = re.compile(r'pack\.(mcmeta|png)|assets/[a-z0-9_.-]+/[a-z0-9_./-]+')
@@ -24,7 +27,51 @@ def nacti():
     return dict(sorted((f.relative_to(PACK).as_posix(), f.read_bytes()) for f in PACK.rglob('*') if f.is_file()))
 
 
+def rozbal(data):
+    """Zip z ItemsAdderu ma schvalne spatne kontrolni soucty, bezne nastroje ho neotevrou. Hra se na ne nediva."""
+    konec_zipu = data.rfind(b'PK\5\6')
+    misto = struct.unpack('<I', data[konec_zipu + 16:konec_zipu + 20])[0]
+    soubory = {}
+    while data[misto:misto + 4] == b'PK\1\2':
+        h = struct.unpack('<4s6H3I5H2I', data[misto:misto + 46])
+        jmeno = data[misto + 46:misto + 46 + h[10]].decode('utf-8')
+        zacatek = h[16] + 30 + sum(struct.unpack('<2H', data[h[16] + 26:h[16] + 30]))
+        obsah = data[zacatek:zacatek + h[8]]
+        if not jmeno.endswith('/'):
+            soubory[jmeno] = obsah if h[4] == 0 else zlib.decompressobj(-15).decompress(obsah)
+        misto += 46 + h[10] + h[11] + h[12]
+    return soubory
+
+
+def je_itemsadder(soubory):
+    return any(n.startswith('assets/_iainternal/') for n in soubory)
+
+
+def itemsadder():
+    """Soubory z ItemsAdderu tak, jak je vidi hra: vrstvy pro nasi verzi jsou rovnou pres zaklad."""
+    if not ITEMSADDER.exists():
+        return {}
+    vse = rozbal(ITEMSADDER.read_bytes())
+    nas = json.loads((PACK / 'pack.mcmeta').read_text('utf-8'))['pack']
+    # assets/textures/ je v packu omylem, hra takovou slozku necte
+    ven = {n: d for n, d in vse.items() if n.startswith('assets/') and not n.startswith('assets/textures/')}
+    for vrstva in json.loads(vse['pack.mcmeta']).get('overlays', {}).get('entries', []):
+        if vrstva['max_format'] < nas['min_format'] or vrstva['min_format'] > nas['max_format']:
+            continue
+        if vrstva['min_format'] > nas['min_format'] or vrstva['max_format'] < nas['max_format']:
+            konec('vrstva z ItemsAdderu plati jen pro cast nasich verzi hry', [vrstva])
+        zacatek = vrstva['directory'] + '/'
+        ven.update({n[len(zacatek):]: d for n, d in vse.items() if n.startswith(zacatek)})
+    return ven
+
+
 def pridej(cesta):
+    data = Path(cesta).read_bytes()
+    if je_itemsadder(rozbal(data)):
+        ITEMSADDER.parent.mkdir(exist_ok=True)
+        ITEMSADDER.write_bytes(data)
+        print('pack z ItemsAdderu je vymeneny. Ted spust: python pack.py sestav')
+        return
     nove = {}
     with zipfile.ZipFile(cesta) as z:
         for i in z.infolist():
@@ -48,9 +95,12 @@ def pridej(cesta):
 
 def zkontroluj(soubory):
     chyby = [f'spatny nazev: {n}' for n in soubory if not JMENO_SOUBORU.fullmatch(n)]
+    # Obrazky, kterym dal jmeno az atlas ("sprite": "ia:3"), na disku pod nim nejsou
+    atlasy = {zdroj['sprite'] for n, d in soubory.items() if '/atlases/' in n
+              for zdroj in json.loads(d.decode('utf-8-sig')).get('sources', []) if 'sprite' in zdroj}
 
     def je(odkaz, slozka, pripona, kde):
-        if not isinstance(odkaz, str) or odkaz.startswith('#') or ':' not in odkaz:
+        if not isinstance(odkaz, str) or odkaz.startswith('#') or ':' not in odkaz or odkaz in atlasy:
             return
         jmeno, cesta = odkaz.split(':', 1)
         if jmeno != 'minecraft' and f'assets/{jmeno}/{slozka}/{cesta}{pripona}' not in soubory:
@@ -87,6 +137,11 @@ def zkontroluj(soubory):
 
 def sestav():
     soubory = nacti()
+    hlavni = itemsadder()
+    spolecne = [n for n in hlavni if n in soubory and soubory[n] != hlavni[n]]
+    if spolecne:
+        konec('tyhle soubory jsou ve slozce pack/ i v packu z ItemsAdderu, kazde jine. Spoj je rucne', spolecne)
+    soubory = dict(sorted({**hlavni, **soubory}.items()))
     zkontroluj(soubory)
     otisk = hashlib.sha1()
     for n, d in soubory.items():
