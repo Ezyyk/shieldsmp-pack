@@ -1,1 +1,1 @@
-{"parent":"minecraft:item/template_skull","display":{"gui":{"rotation":[30,45,0],"translation":[0,7.2,0],"scale":[2.4,2.4,2.4]}}}
+{"parent":"minecraft:item/template_skull","display":{"gui":{"rotation":[30,45,0],"translation":[0,7.5,0],"scale":[2.5,2.5,2.5]}}}
